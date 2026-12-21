@@ -1,9 +1,8 @@
 import os
 from flask import Flask, request, jsonify
 
-# استيراد منطق المكتبة الموجود عندك
-# ← عدّل هنا حسب اسم الدالة الفعلية في timer/license.py
-from timer.license import check_license  # مثال: check_license(date, code)
+# استيراد الدالة الصحيحة
+from ibrahim_timer.license import verify_license
 
 app = Flask(__name__)
 
@@ -26,19 +25,32 @@ def health():
 def verify():
     """
     يتوقع JSON بالشكل:
-    {"date": "2026-12-31", "code": "ABC123"}
+    {"code": "ABC123", "machine_id": "اختياري"}
     """
     data = request.get_json(silent=True) or {}
-    date = data.get("date")
     code = data.get("code")
+    machine_id = data.get("machine_id", "")
 
-    if not date or not code:
-        return jsonify({"valid": False, "error": "date و code مطلوبان"}), 400
+    if not code:
+        return jsonify({"valid": False, "error": "code مطلوب"}), 400
 
     try:
-        # ← عدّل هنا حسب طريقة استدعاء الدالة عندك
-        result = check_license(date, code)
-        return jsonify({"valid": bool(result), "date": date}), 200
+        result = verify_license(code, machine_id)
+        
+        if result.get("valid"):
+            return jsonify({
+                "status": "valid",
+                "valid": True,
+                "expiry": result.get("expiry"),
+                "server_time": result.get("server_time")
+            }), 200
+        else:
+            return jsonify({
+                "status": "invalid",
+                "valid": False,
+                "error": result.get("error", "unknown")
+            }), 200
+            
     except Exception as e:
         return jsonify({"valid": False, "error": str(e)}), 500
 
