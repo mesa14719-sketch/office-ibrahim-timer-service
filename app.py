@@ -1,10 +1,13 @@
 import os
+import uuid
+import datetime
 from flask import Flask, request, jsonify
 
-# استيراد الدالة الصحيحة
-from ibrahim_timer.license import verify_license
-
 app = Flask(__name__)
+
+# تخزين التراخيص في الذاكرة (للتطوير)
+# في الإنتاج استخدم قاعدة بيانات
+licenses = {}
 
 
 @app.route("/", methods=["GET"])
@@ -12,7 +15,7 @@ def home():
     return jsonify({
         "service": "ibrahim-timer",
         "status": "running",
-        "endpoints": ["/health", "/verify"]
+        "endpoints": ["/health", "/register", "/verify_license"]
     })
 
 
@@ -21,38 +24,76 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 
-@app.route("/verify", methods=["POST"])
-def verify():
+@app.route("/register", methods=["POST"])
+def register():
     """
-    يتوقع JSON بالشكل:
-    {"code": "ABC123", "machine_id": "اختياري"}
+    يولد كود ترخيص جديد
+    يتوقع: {"expiry": "2026-12-30", "machine_id": "xxx"}
+    """
+    data = request.get_json(silent=True) or {}
+    expiry = data.get("expiry")
+    machine_id = data.get("machine_id", "")
+
+    if not expiry:
+        return jsonify({"error": "expiry مطلوب"}), 400
+
+    try:
+        datetime.datetime.strptime(expiry, "%Y-%m-%d")
+    except ValueError:
+        return jsonify({"error": "صيغة التاريخ غير صحيحة (YYYY-MM-DD)"}), 400
+
+    # توليد كود فريد
+    code = str(uuid.uuid4()).replace("-", "")[:16].upper()
+
+    licenses[code] = {
+        "expiry": expiry,
+        "machine_id": machine_id,
+        "created_at": datetime.datetime.utcnow().isoformat(),
+        "active": True
+    }
+
+    return jsonify({
+        "status": "registered",
+        "code": code,
+        "expiry": expiry
+    }), 200
+
+
+@app.route("/verify_license", methods=["POST"])
+def verify_license():
+    """
+    يتحقق من الكود
+    يتوقع: {"code": "XXXX", "machine_id": "xxx"}
     """
     data = request.get_json(silent=True) or {}
     code = data.get("code")
     machine_id = data.get("machine_id", "")
 
     if not code:
-        return jsonify({"valid": False, "error": "code مطلوب"}), 400
+        return jsonify({"error": "code مطلوب"}), 400
 
+    license_data = licenses.get(code)
+
+    if not license_data:
+        return jsonify({"error": "Invalid license code"}), 200
+
+    if not license_data.get("active"):
+        return jsonify({"error": "License revoked"}), 200
+
+    # تحقق من التاريخ
     try:
-        result = verify_license(code, machine_id)
-        
-        if result.get("valid"):
-            return jsonify({
-                "status": "valid",
-                "valid": True,
-                "expiry": result.get("expiry"),
-                "server_time": result.get("server_time")
-            }), 200
-        else:
-            return jsonify({
-                "status": "invalid",
-                "valid": False,
-                "error": result.get("error", "unknown")
-            }), 200
-            
-    except Exception as e:
-        return jsonify({"valid": False, "error": str(e)}), 500
+        expiry_date = datetime.datetime.strptime(license_data["expiry"], "%Y-%m-%d")
+        expiry_date = expiry_date.replace(hour=23, minute=59, second=59)
+        if datetime.datetime.utcnow() > expiry_date:
+            return jsonify({"error": "License expired"}), 200
+    except Exception:
+        return jsonify({"error": "Invalid expiry"}), 200
+
+    return jsonify({
+        "status": "valid",
+        "expiry": license_data["expiry"],
+        "server_time": datetime.datetime.utcnow().timestamp()
+    }), 200
 
 
 if __name__ == "__main__":
