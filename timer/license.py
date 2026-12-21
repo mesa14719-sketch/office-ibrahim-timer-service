@@ -3,22 +3,42 @@ import json
 import urllib.request
 import urllib.error
 
-# ⚠️ ضع رابط خادمك على Render هنا
+# ⚠️ ضع رابط خادمك هنا
 SERVER_URL = "https://brahim-server.onrender.com"
 
 
+def register_license(expiry: str, machine_id: str = "", timeout: int = 10) -> dict:
+    """يطلب من السيرفر توليد كود جديد."""
+    try:
+        payload = json.dumps({
+            "expiry": expiry,
+            "machine_id": machine_id,
+        }).encode("utf-8")
+
+        req = urllib.request.Request(
+            f"{SERVER_URL}/register",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+
+        if data.get("status") == "registered":
+            return {
+                "valid": True,
+                "code": data.get("code"),
+                "expiry": data.get("expiry"),
+            }
+        return {"valid": False, "error": data.get("error", "register_failed")}
+
+    except Exception as e:
+        return {"valid": False, "error": str(e)}
+
+
 def verify_license(code: str, machine_id: str = "", timeout: int = 10) -> dict:
-    """
-    يتحقق من الكود عبر الخادم.
-
-    Args:
-        code:       كود الترخيص
-        machine_id: معرف الجهاز (اختياري)
-        timeout:    مهلة الاتصال
-
-    Returns:
-        dict: {"valid": True/False, "error": "...", "expiry": "...", "server_time": ...}
-    """
+    """يتحقق من الكود عبر الخادم."""
     try:
         payload = json.dumps({
             "code": code,
