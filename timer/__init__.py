@@ -1,3 +1,3 @@
-from .license import ibrahim
+from .license import ibrahim, register_license, verify_license
 
-__all__ = ["ibrahim"]
+__all__ = ["ibrahim", "register_license", "verify_license"]
