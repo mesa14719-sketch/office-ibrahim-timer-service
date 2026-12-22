@@ -1,34 +1,12 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ibrahim-timer"
-version = "1.0.0"
-description = "مؤقت مع تحقق من الترخيص (تاريخ + كود)"
-readme = "README.md"
-requires-python = ">=3.9"
-license = {text = "MIT"}
-authors = [
-    {name = "إبراهيم", email = "you@example.com"}
-]
-keywords = ["timer", "license", "protection", "ibrahim"]
-classifiers = [
-    "Development Status :: 4 - Beta",
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-]
-
-[project.urls]
-Homepage = "https://github.com/USER/ibrahim-timer"
-Repository = "https://github.com/USER/ibrahim-timer"
+version = "0.2.0"
+description = "مكتبة مؤقت مع تحقق من الترخيص عبر السيرفر"
+requires-python = ">=3.8"
 
 [tool.setuptools.packages.find]
-where = ["."]
 include = ["timer*"]
