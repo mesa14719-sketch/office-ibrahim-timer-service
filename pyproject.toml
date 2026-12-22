@@ -4,9 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ibrahim-timer"
-version = "0.2.0"
-description = "مكتبة مؤقت مع تحقق من الترخيص عبر السيرفر"
+version = "0.3.0"
+description = "مكتبة مؤقت مع تحقق من الترخيص عبر السيرفر (تاريخ + كود اختياري)"
+readme = "README.md"
 requires-python = ">=3.8"
+authors = [
+    {name = "المطور إبراهيم", email = "geniralbrahim15@gmail.com"}
+]
 
 [tool.setuptools.packages.find]
 include = ["timer*"]
