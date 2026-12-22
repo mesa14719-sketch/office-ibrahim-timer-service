@@ -1,10 +1,14 @@
-"""التحقق من الترخيص عبر الخادم."""
+"""التحقق من الترخيص عبر الخادم — نسخة ibrahim-timer"""
+import os
 import json
 import urllib.request
 import urllib.error
 
-# ⚠️ ضع رابط خادمك هنا
-SERVER_URL = "https://brahim-server.onrender.com"
+# ⚠️ عدّل هذا الرابط إلى رابط خدمتك على Render
+SERVER_URL = os.environ.get(
+    "IBRAHIM_SERVER_URL",
+    "https://brahim-server.onrender.com"
+)
 
 
 def register_license(expiry: str, machine_id: str = "", timeout: int = 10) -> dict:
@@ -37,17 +41,23 @@ def register_license(expiry: str, machine_id: str = "", timeout: int = 10) -> di
         return {"valid": False, "error": str(e)}
 
 
-def verify_license(code: str, machine_id: str = "", timeout: int = 10) -> dict:
-    """يتحقق من الكود عبر الخادم."""
+def verify_license(code: str, expiry: str = "", machine_id: str = "",
+                   timeout: int = 10) -> dict:
+    """
+    يتحقق من الكود عبر السيرفر.
+    إذا expiry مُرسل، السيرفر يتحقق منه مباشرة (المستخدم كتبه بنفسه).
+    """
     try:
-        payload = json.dumps({
+        payload = {
             "code": code,
             "machine_id": machine_id,
-        }).encode("utf-8")
+        }
+        if expiry:
+            payload["expiry"] = expiry
 
         req = urllib.request.Request(
             f"{SERVER_URL}/verify_license",
-            data=payload,
+            data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
@@ -73,3 +83,45 @@ def verify_license(code: str, machine_id: str = "", timeout: int = 10) -> dict:
         return {"valid": False, "error": f"network: {e.reason}"}
     except Exception as e:
         return {"valid": False, "error": f"unknown: {e}"}
+
+
+class ibrahim:
+    """
+    كلاس يرتبط بالسيرفر للتحقق من التاريخ والكود.
+    المستخدم يكتب التاريخ والكود بنفسه، والسيرفر يتحقق منهما.
+    """
+    def __init__(self, expiry: str, code: str = ""):
+        self.expiry = expiry
+        self.code = code
+        self.valid = False
+        self.status = None  # 200 = صالح، 400 = منتهي/خاطئ
+        self.error = None
+
+    def start(self):
+        """
+        يتصل بالسيرفر للتحقق.
+        يرجع 200 إذا صالح، 400 إذا منتهي/خاطئ.
+        """
+        res = verify_license(self.code, expiry=self.expiry)
+
+        if res.get("valid"):
+            self.valid = True
+            self.status = 200
+            return 200
+
+        self.valid = False
+        self.status = 400
+        self.error = res.get("error")
+        return 400
+
+    def __eq__(self, other):
+        """يسمح بـ time == 200 أو time == 400 بعد start()."""
+        if isinstance(other, int):
+            return self.status == other
+        return False
+
+    def __repr__(self):
+        return (
+            f"<ibrahim expiry='{self.expiry}' code='{self.code}' "
+            f"valid={self.valid} status={self.status} error={self.error}>"
+        )
